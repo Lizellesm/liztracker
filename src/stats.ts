@@ -1,4 +1,4 @@
-import { isDue, type BowelEntry, type ExerciseCategory, type Medication, type Settings } from './db';
+import { isDue, type BowelEntry, type ExerciseCategory, type Medication, type RegularityFood, type Settings } from './db';
 import type { DayData } from './history';
 import { addDays, startOfDay } from './time';
 
@@ -19,7 +19,6 @@ export interface Regularity {
   days: number;
   avgInterval?: number; // days from one movement day to the next (1 = daily)
   longestGap: number; // most days in a row without a movement
-  types: number[]; // count per Bristol type, index 0 = type 1
 }
 
 /** `days` must be in date order and end with today. */
@@ -31,8 +30,6 @@ export function regularity(days: DayData[]): Regularity {
     run = d.bowel.length ? 0 : run + 1;
     longestGap = Math.max(longestGap, run);
   }
-  const types = Array.from({ length: 7 }, () => 0);
-  for (const b of days.flatMap((d) => d.bowel)) types[b.bristol - 1]++;
   const n = withMovement.length;
   return {
     movements: days.reduce((sum, d) => sum + d.bowel.length, 0),
@@ -40,7 +37,6 @@ export function regularity(days: DayData[]): Regularity {
     days: days.length,
     avgInterval: n >= 2 ? daysBetween(withMovement[0].day, withMovement[n - 1].day) / (n - 1) : undefined,
     longestGap,
-    types,
   };
 }
 
@@ -74,12 +70,12 @@ export function whatHelps(days: DayData[], settings: Settings): Compare[] {
     return logged.length ? (logged.reduce((s, d) => s + d.log!.waterGlasses, 0) / logged.length).toFixed(1) : '–';
   };
   const share = (ds: DayData[], test: (d: DayData) => boolean) => `${Math.round((ds.filter(test).length / ds.length) * 100)}%`;
-  const fibre = (d: DayData) => d.food.some((f) => f.tags.some((t) => /fib/i.test(t)));
+  const avgFoods = (ds: DayData[]) => (ds.reduce((s, d) => s + (d.log?.foodsEaten?.length ?? 0), 0) / ds.length).toFixed(1);
 
   return [
     { label: `Water (glasses, goal ${settings.waterGoal})`, before: avgWater(went), without: avgWater(not) },
     { label: 'Days with exercise', before: share(went, (d) => d.exercise.length > 0), without: share(not, (d) => d.exercise.length > 0) },
-    { label: 'Days with high-fibre food', before: share(went, fibre), without: share(not, fibre) },
+    { label: 'Foods that keep you regular', before: avgFoods(went), without: avgFoods(not) },
   ];
 }
 
@@ -132,14 +128,7 @@ export function streak(doneDays: Set<number>, today: number) {
 
 export const categoryDays = (days: DayData[], c: ExerciseCategory) => days.filter((d) => d.exercise.some((e) => e.categories.includes(c))).length;
 
-/** Most-logged foods rated safe or trigger, most frequent first. */
-export function topFoods(days: DayData[], verdict: 'safe' | 'trigger', count = 3) {
-  const tally = new Map<string, { name: string; n: number }>();
-  for (const f of days.flatMap((d) => d.food)) {
-    if (f.verdict !== verdict || !f.description.trim()) continue;
-    const key = f.description.trim().toLowerCase();
-    const t = tally.get(key) ?? { name: f.description.trim(), n: 0 };
-    tally.set(key, { ...t, n: t.n + 1 });
-  }
-  return [...tally.values()].sort((a, b) => b.n - a.n).slice(0, count);
+/** How many of the days each food that keeps you regular was ticked. */
+export function foodDays(days: DayData[], foods: RegularityFood[]) {
+  return foods.map((food) => ({ food, days: days.filter((d) => d.log?.foodsEaten?.includes(food.id)).length }));
 }

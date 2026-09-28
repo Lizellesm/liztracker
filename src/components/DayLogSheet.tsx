@@ -10,44 +10,59 @@ import ExerciseForm from '../forms/ExerciseForm';
 import DayNote from './DayNote';
 import DayPlan from './DayPlan';
 import EntrySummary from './EntrySummary';
-import MoreAboutDay from './MoreAboutDay';
-import MealsCard from './MealsCard';
+import WeightCard from './WeightCard';
+import RegularityFoodsCard from './RegularityFoodsCard';
 import SupplementsCard from './SupplementsCard';
-import SymptomCards from './SymptomCards';
 import WaterCard from './WaterCard';
 
 type Kind = Editing['kind'];
 
-const SECTIONS: { kind: Kind; title: string; add: string; Icon: LucideIcon }[] = [
-  { kind: 'exercise', title: 'Exercise', add: 'Add exercise', Icon: Footprints },
-  { kind: 'bowel', title: 'Bowel movements', add: 'Add movement', Icon: Activity },
-];
+const SECTIONS: Record<'exercise' | 'bowel', { kind: Kind; title: string; add: string; Icon: LucideIcon }> = {
+  exercise: { kind: 'exercise', title: 'Exercise', add: 'Add exercise', Icon: Footprints },
+  bowel: { kind: 'bowel', title: 'Bowel movements', add: 'Add movement', Icon: Activity },
+};
 
-/** Everything for one day on a single scrolling page; each card saves as you go. */
-export default function DayLogSheet({ day, onClose }: { day: number; onClose: () => void }) {
+/** Home's two areas: gut health (food, movements, supplements, how you feel) and exercise. */
+export type LogPart = 'health' | 'exercise';
+
+const TITLES: Record<LogPart | 'all', string> = { health: 'My health', exercise: 'My exercise', all: 'Log' };
+
+/**
+ * One day on a single scrolling page; each card saves as you go. `part` shows only the
+ * health or exercise side (from Home); without it, everything (from History).
+ */
+export default function DayLogSheet({ day, part, onClose }: { day: number; part?: LogPart; onClose: () => void }) {
   // Only one inline form open at a time across the page.
   const [editing, setEditing] = useState<Editing | null>(null);
   const isToday = day === startOfDay(Date.now());
   const defaultTime = () => (isToday ? Date.now() : day + (Date.now() - startOfDay(Date.now())));
+  const show = (p: LogPart) => !part || part === p;
+  const section = (k: 'exercise' | 'bowel') => (
+    <EntrySection
+      {...SECTIONS[k]}
+      day={day}
+      editing={editing?.kind === k ? editing : null}
+      onEdit={setEditing}
+      defaultTime={defaultTime}
+    />
+  );
 
+  const title = TITLES[part ?? 'all'];
   return (
-    <DoneSheet title={isToday ? "Today's log" : `Log · ${formatDay(day)}`} onClose={onClose}>
-          <WaterCard day={day} />
-          <MealsCard day={day} editing={editing?.kind === 'food' ? editing : null} onEdit={setEditing} defaultTime={defaultTime} />
-          {SECTIONS.map((s) => (
-            <EntrySection
-              key={s.kind}
-              {...s}
-              day={day}
-              editing={editing?.kind === s.kind ? editing : null}
-              onEdit={setEditing}
-              defaultTime={defaultTime}
-            />
-          ))}
-          <SymptomCards day={day} />
-          <SupplementsCard day={day} />
-          <MoreAboutDay day={day} />
+    <DoneSheet title={isToday && part ? title : `${title} · ${formatDay(day)}`} onClose={onClose}>
+      {!part && <WaterCard day={day} />}
+      {show('health') && (
+        <RegularityFoodsCard day={day} />
+      )}
+      {show('exercise') && section('exercise')}
+      {show('health') && (
+        <>
+          {section('bowel')}
           <DayNote key={day} day={day} />
+          <SupplementsCard day={day} />
+          <WeightCard day={day} />
+        </>
+      )}
     </DoneSheet>
   );
 }
@@ -82,7 +97,7 @@ function EntrySection({
     const props = { inline: true, at: defaultTime(), onClose: close };
     if (e.kind === 'exercise') return <ExerciseForm key={key} {...props} entry={e.entry} />;
     if (e.kind === 'bowel') return <BowelForm key={key} {...props} entry={e.entry} />;
-    return null; // food is handled by MealsCard
+    return null; // meals aren't logged here any more
   };
 
   return (
@@ -93,7 +108,8 @@ function EntrySection({
         {!!items?.length && <span className="muted small right">{items.length}</span>}
       </div>
 
-      {kind === 'exercise' && <DayPlan day={day} />}
+      {/* The open form shows the plan itself (tap to pick), so only one shows at a time. */}
+      {kind === 'exercise' && !editing && <DayPlan day={day} />}
 
       {!!items?.length && (
         <ul className="log-list">

@@ -1,36 +1,19 @@
 import { Coffee, Cookie, CupSoda, Dumbbell, Flower2, HeartPulse, Moon, PersonStanding, Scale, Sun, type LucideIcon } from 'lucide-react';
 import type { ExerciseCategory, Meal } from './db';
 
-export const BRISTOL = [
-  { type: 1, short: 'Hard lumps', label: 'Separate hard lumps', hint: 'Severe constipation' },
-  { type: 2, short: 'Lumpy', label: 'Lumpy, sausage-shaped', hint: 'Mild constipation' },
-  { type: 3, short: 'Cracked', label: 'Sausage with cracks', hint: 'Normal' },
-  { type: 4, short: 'Smooth', label: 'Smooth, soft sausage', hint: 'Ideal' },
-  { type: 5, short: 'Soft blobs', label: 'Soft blobs, clear edges', hint: 'Lacking fibre' },
-  { type: 6, short: 'Mushy', label: 'Mushy, ragged edges', hint: 'Mild diarrhoea' },
-  { type: 7, short: 'Watery', label: 'Watery, no solid pieces', hint: 'Diarrhoea' },
+export type Stool = 'hard' | 'regular' | 'soft';
+
+/**
+ * The three options a movement is logged as. Stored as a Bristol type (`bristol`) so older,
+ * more detailed entries still fit: 1–2 too hard, 3–4 regular, 5–7 too soft.
+ */
+export const STOOLS: { id: Stool; label: string; bristol: number; tone: string }[] = [
+  { id: 'hard', label: 'Too hard', bristol: 2, tone: 'hard' },
+  { id: 'regular', label: 'Regular', bristol: 4, tone: 'good' },
+  { id: 'soft', label: 'Too soft', bristol: 6, tone: 'warn' },
 ];
 
-/** Colour group for a Bristol type: hard (1–2), good (3–4), soft (5–6), watery (7). */
-export function bristolTone(type: number) {
-  if (type <= 2) return 'hard';
-  if (type <= 4) return 'good';
-  if (type <= 6) return 'warn';
-  return 'bad';
-}
-
-export const STOOL_COLORS = [
-  { id: 'brown', label: 'Brown', swatch: '#7a4b26' },
-  { id: 'dark-brown', label: 'Dark brown', swatch: '#4a2e18' },
-  { id: 'light-brown', label: 'Light brown', swatch: '#b0804f' },
-  { id: 'yellow', label: 'Yellow', swatch: '#d4b23a' },
-  { id: 'green', label: 'Green', swatch: '#5b7a2e' },
-  { id: 'pale', label: 'Pale / clay', swatch: '#d9cfbf' },
-  { id: 'black', label: 'Black', swatch: '#1c1a19' },
-  { id: 'red', label: 'Red', swatch: '#a12b22' },
-];
-
-export const URGENCY = ['None', 'Mild', 'Urgent', 'Very urgent'];
+export const stoolOf = (bristol: number) => STOOLS.find((x) => x.id === (bristol <= 2 ? 'hard' : bristol <= 4 ? 'regular' : 'soft'))!;
 
 // In the order of the day. Quick-add shows the first four, like the original app.
 export const MEALS: { id: Meal; label: string; Icon: LucideIcon }[] = [

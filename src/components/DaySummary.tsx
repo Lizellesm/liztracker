@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Apple,
   Activity,
   Droplet,
-  FaceSlightlySmiling,
+  Scale,
   Footprints,
   NotebookPen,
   Pencil,
@@ -10,16 +11,13 @@ import {
   ThumbsDown,
   ThumbsUp,
   Utensils,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DEFAULT_SETTINGS, getSettings } from '../db';
-import { BRISTOL, EXERCISE, bristolTone } from '../constants';
+import { EXERCISE, stoolOf } from '../constants';
 import type { DayData } from '../history';
 import { formatDay, formatLongDate, formatTime } from '../time';
-import { FEELING, SLEEP, STRESS, WELLBEING } from './MoreAboutDay';
-import { BLOAT_LABELS, CRAMP_LABELS } from './SymptomCards';
 
 /** Read-only overview of one day, with a button to open it for editing. */
 export default function DaySummary({ data, onEdit }: { data: DayData; onEdit: () => void }) {
@@ -27,17 +25,13 @@ export default function DaySummary({ data, onEdit }: { data: DayData; onEdit: ()
   const { log } = data;
 
   const meds = settings.medications.filter((m) => log?.medsTaken?.includes(m.id));
+  const foods = settings.regularityFoods.filter((f) => log?.foodsEaten?.includes(f.id));
   const checkIn = [
-    log?.wellbeing !== undefined && `Body: ${WELLBEING[log.wellbeing].label}`,
-    log?.feeling !== undefined && `Feeling: ${FEELING[log.feeling].label}`,
-    log?.stress !== undefined && `Stress: ${STRESS[log.stress].label}`,
-    log?.sleep !== undefined && `Sleep: ${SLEEP[log.sleep].label}`,
     log?.weightKg !== undefined && `${log.weightKg.toFixed(1)} kg`,
   ].filter(Boolean);
-  const hasSymptoms = log?.cramps !== undefined || log?.bloating !== undefined;
 
   const empty =
-    !log?.waterGlasses && !data.food.length && !data.exercise.length && !data.bowel.length && !hasSymptoms && !meds.length && !checkIn.length && !log?.note;
+    !log?.waterGlasses && !data.food.length && !foods.length && !data.exercise.length && !data.bowel.length && !meds.length && !checkIn.length && !log?.note;
 
   return (
     <section className="card">
@@ -56,6 +50,12 @@ export default function DaySummary({ data, onEdit }: { data: DayData; onEdit: ()
       {!!log?.waterGlasses && (
         <Line Icon={Droplet} tone="water" title="Water">
           {log.waterGlasses}/{settings.waterGoal} glasses
+        </Line>
+      )}
+
+      {foods.length > 0 && (
+        <Line Icon={Apple} tone="food" title="Foods that keep you regular">
+          {foods.map((f) => f.name).join(', ')}
         </Line>
       )}
 
@@ -90,17 +90,10 @@ export default function DaySummary({ data, onEdit }: { data: DayData; onEdit: ()
           {data.bowel.map((b) => (
             <div key={b.id} className="bowel-line">
               <span className="muted small">{formatTime(b.timestamp)}</span>
-              <span className={`badge tone-${bristolTone(b.bristol)}`}>Type {b.bristol}</span>
-              {BRISTOL[b.bristol - 1].short}
+              <span className={`badge tone-${stoolOf(b.bristol).tone}`}>{stoolOf(b.bristol).label}</span>
+              {b.notes && <span className="muted small">{b.notes}</span>}
             </div>
           ))}
-        </Line>
-      )}
-
-      {hasSymptoms && (
-        <Line Icon={Zap} tone="cramps" title="Symptoms">
-          Cramps: {CRAMP_LABELS[Math.min(log?.cramps ?? 0, CRAMP_LABELS.length - 1)]} · Bloating:{' '}
-          {BLOAT_LABELS[log?.bloating ?? 0]}
         </Line>
       )}
 
@@ -111,7 +104,7 @@ export default function DaySummary({ data, onEdit }: { data: DayData; onEdit: ()
       )}
 
       {checkIn.length > 0 && (
-        <Line Icon={FaceSlightlySmiling} tone="mood" title="Check-in">
+        <Line Icon={Scale} tone="brand" title="Weight">
           {checkIn.join(' · ')}
         </Line>
       )}

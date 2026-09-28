@@ -46,9 +46,10 @@ export function rate(habit: Habit, d: DayData, settings: Settings): Rating {
       return g >= settings.waterGoal / 2 || d.day === startOfDay(Date.now()) ? 'fair' : 'bad';
     }
     case 'food': {
-      if (!d.food.length) return null;
-      const triggers = d.food.filter((f) => f.verdict === 'trigger').length;
-      return triggers === 0 ? 'good' : triggers === 1 ? 'fair' : 'bad';
+      // Foods that keep you regular: 3 or more is a good day.
+      const eaten = d.log?.foodsEaten?.length ?? 0;
+      if (!eaten) return null;
+      return eaten >= 3 ? 'good' : 'fair';
     }
     case 'exercise': {
       if (!d.exercise.length) return null;

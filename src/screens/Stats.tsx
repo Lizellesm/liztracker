@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, Droplets, Footprints, Pill, Scale, ThumbsDown, ThumbsUp, Utensils } from 'lucide-react';
+import { Apple, Activity, Droplets, Footprints, Pill, Scale } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { db, DEFAULT_SETTINGS, getSettings, type BowelEntry } from '../db';
-import { BRISTOL, EXERCISE, bristolTone } from '../constants';
+import { db, DEFAULT_SETTINGS, getSettings, type BowelEntry, type RegularityFood } from '../db';
+import { EXERCISE, STOOLS, stoolOf } from '../constants';
 import { loadDays, type DayData } from '../history';
 import {
   adherence,
@@ -14,7 +14,7 @@ import {
   helpEffects,
   regularity,
   streak,
-  topFoods,
+  foodDays,
   tracked,
   whatHelps,
 } from '../stats';
@@ -65,7 +65,7 @@ export default function Stats() {
           <SupplementsStats days={days} settings={settings} />
           <ExerciseStats days={days} today={today} backStreak={backDays ? streak(backDays, today) : 0} />
           <WaterCard days={days} goal={settings.waterGoal} />
-          <FoodCard days={days} />
+          <FoodCard days={days} foods={settings.regularityFoods} />
           <WeightCard days={days} />
         </>
       )}
@@ -93,15 +93,18 @@ function Tile({ value, label }: { value: React.ReactNode; label: string }) {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Worst stool of a day, as a colour group; constipation (hard) wins over soft. */
+/** Worst movement of a day, as a colour; too hard wins over too soft (constipation is the focus). */
 function dayTone(d: DayData) {
   if (!d.bowel.length) return 'none';
-  const types = d.bowel.map((b) => b.bristol);
-  if (types.some((t) => t <= 2)) return 'hard';
-  return bristolTone(Math.max(...types));
+  const kinds = new Set(d.bowel.map((b) => stoolOf(b.bristol).id));
+  const worst = kinds.has('hard') ? 'hard' : kinds.has('soft') ? 'soft' : 'regular';
+  return STOOLS.find((s) => s.id === worst)!.tone;
 }
 
-const TONE_LABELS: Record<string, string> = { hard: 'Hard (1–2)', good: 'Normal (3–4)', warn: 'Soft (5–6)', bad: 'Watery (7)', none: 'None' };
+const TONE_LABELS: Record<string, string> = { ...Object.fromEntries(STOOLS.map((s) => [s.tone, s.label])), none: 'No movement' };
+
+const describe = (d: DayData) =>
+  `${formatShortDate(d.day)}: ${d.bowel.length ? d.bowel.map((b) => stoolOf(b.bristol).label.toLowerCase()).join(', ') : 'no movement'}`;
 
 function RegularityCard({
   days,
@@ -159,7 +162,7 @@ function RegularityCard({
         {allDays.map((d) => {
           if (d.day < days[0].day) return <span key={d.day} className="strip-cell before" title="Before you started logging" />;
           const tone = dayTone(d);
-          const text = `${formatShortDate(d.day)}: ${d.bowel.length ? `${plural(d.bowel.length, 'movement')}, type ${d.bowel.map((b) => b.bristol).join(', ')}` : 'no movement'}`;
+          const text = describe(d);
           return (
             <button
               key={d.day}
@@ -174,7 +177,7 @@ function RegularityCard({
       </div>
       <p className="muted small strip-detail">
         {pickedDay
-          ? `${formatShortDate(pickedDay.day)}: ${pickedDay.bowel.length ? `${plural(pickedDay.bowel.length, 'movement')} · type ${pickedDay.bowel.map((b) => b.bristol).join(', ')}` : 'no movement'}`
+          ? describe(pickedDay)
           : 'Tap a day for details.'}
       </p>
       <div className="legend">
@@ -189,28 +192,23 @@ function RegularityCard({
 }
 
 function StoolTypesCard({ days }: { days: DayData[] }) {
-  const { types } = regularity(days);
-  const total = types.reduce((a, b) => a + b, 0);
-  if (!total) return null;
-  const max = Math.max(...types);
-  const hard = types[0] + types[1];
-  const ideal = types[2] + types[3];
+  const all = days.flatMap((d) => d.bowel);
+  if (!all.length) return null;
+  const counts = STOOLS.map((s) => ({ s, n: all.filter((b) => stoolOf(b.bristol).id === s.id).length }));
+  const max = Math.max(...counts.map((c) => c.n));
+  const regular = counts.find((c) => c.s.id === 'regular')!.n;
   return (
     <section className="card">
-      <CardHead Icon={Activity} tone="bowel" title="Stool types" />
-      <p className="muted small">
-        {Math.round((ideal / total) * 100)}% ideal (types 3–4) · {Math.round((hard / total) * 100)}% hard (types 1–2)
-      </p>
+      <CardHead Icon={Activity} tone="bowel" title="How your movements were" />
+      <p className="muted small">{Math.round((regular / all.length) * 100)}% regular</p>
       <ul className="bar-list">
-        {BRISTOL.map((b, i) => (
-          <li key={b.type} title={`Type ${b.type}: ${types[i]}`}>
+        {counts.map(({ s, n }) => (
+          <li key={s.id} title={`${s.label}: ${n}`}>
             <span className="bar-label">
-              <strong>{b.type}</strong> {b.short}
+              <strong>{s.label}</strong>
             </span>
-            <span className="bar-track">
-              {types[i] > 0 && <span className={`bar-fill ${bristolTone(b.type)}`} style={{ width: `${(types[i] / max) * 100}%` }} />}
-            </span>
-            <span className="bar-value">{types[i]}</span>
+            <span className="bar-track">{n > 0 && <span className={`bar-fill ${s.tone}`} style={{ width: `${(n / max) * 100}%` }} />}</span>
+            <span className="bar-value">{n}</span>
           </li>
         ))}
       </ul>
@@ -323,39 +321,28 @@ function WaterCard({ days, goal }: { days: DayData[]; goal: number }) {
   );
 }
 
-function FoodCard({ days }: { days: DayData[] }) {
-  const safe = topFoods(days, 'safe');
-  const trigger = topFoods(days, 'trigger');
-  if (!safe.length && !trigger.length) return null;
-  const list = (items: typeof safe) =>
-    items.length ? (
-      <ol className="food-top">
-        {items.map((f) => (
-          <li key={f.name}>
-            {f.name} <span className="muted small">×{f.n}</span>
-          </li>
-        ))}
-      </ol>
-    ) : (
-      <p className="muted small">None yet</p>
-    );
+function FoodCard({ days, foods }: { days: DayData[]; foods: RegularityFood[] }) {
+  const rows = foodDays(days, foods);
+  if (!rows.some((r) => r.days)) return null;
   return (
     <section className="card">
-      <CardHead Icon={Utensils} tone="food" title="Food" />
-      <div className="food-cols">
-        <div>
-          <div className="food-col-head good">
-            <ThumbsUp size={16} /> Safe
-          </div>
-          {list(safe)}
-        </div>
-        <div>
-          <div className="food-col-head bad">
-            <ThumbsDown size={16} /> Triggers
-          </div>
-          {list(trigger)}
-        </div>
-      </div>
+      <CardHead Icon={Apple} tone="food" title="Foods that keep you regular" />
+      <ul className="bar-list">
+        {rows.map((r) => (
+          <li key={r.food.id}>
+            <span className="bar-label">
+              <strong>{r.food.name}</strong>
+            </span>
+            <span className="bar-track">
+              {r.days > 0 && <span className="bar-fill food" style={{ width: `${(r.days / days.length) * 100}%` }} />}
+            </span>
+            <span className="bar-value">
+              {r.days}/{days.length}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Days eaten in this period.</p>
     </section>
   );
 }

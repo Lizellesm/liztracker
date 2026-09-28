@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { DEFAULT_LIBRARY, DEFAULT_ROUTINES, DEFAULT_WEEK_PLAN } from './exerciseLibrary';
+import { DEFAULT_LIBRARY, DEFAULT_ROUTINES, DEFAULT_WEEK_PLAN, REPLACED } from './exerciseLibrary';
 
 export type Size = 'small' | 'medium' | 'large';
 export type Intensity = 'light' | 'moderate' | 'hard';
@@ -44,7 +44,7 @@ export interface ExerciseEntry {
   backExercisesDone?: string[]; // older entries, before the library existed
   treadmillProgram?: number; // the treadmill's built-in program, P1–P24
   distanceKm?: number; // aerobic distance
-  intensity: Intensity;
+  intensity: Intensity; // no longer asked; new entries keep 'moderate'
   notes: string;
 }
 
@@ -53,16 +53,24 @@ export interface DayLog {
   day: number;
   waterGlasses: number;
   note: string;
-  cramps?: number; // episodes that day
-  bloating?: number; // level 0–5
+  cramps?: number; // no longer logged; kept so old data and backups still load
+  bloating?: number; // no longer logged, as above
+  foodsEaten?: string[]; // RegularityFood ids ticked that day
   medsTaken?: string[]; // Medication (supplement) ids ticked off that day
   medsTakenAt?: Record<string, number>; // when each was ticked, e.g. to see how soon a sachet works
-  // "More about your day" scales: index into the option lists in MoreAboutDay.tsx
-  wellbeing?: number;
+  // Day check-in scales, no longer logged; kept so old data and backups still load
+  wellbeing?: number; // no longer logged; kept so old data and backups still load
   feeling?: number;
   stress?: number;
   sleep?: number;
   weightKg?: number;
+}
+
+/** A food that helps keep you regular, ticked off per day instead of logging every meal. */
+export interface RegularityFood {
+  id: string;
+  name: string;
+  amount: string; // e.g. "5–6", "2 green kiwis"
 }
 
 export type MedSchedule = 'morning' | 'afternoon' | 'night';
@@ -133,9 +141,11 @@ export interface Settings {
   waterGoal: number; // glasses per day
   glassMl: number;
   medications: Medication[];
+  regularityFoods: RegularityFood[];
   timerRestSeconds: number; // exercise timer: rest between exercises and sides
   timerSpeak: boolean; // exercise timer: say the next exercise out loud
   gapAlertDays: number; // Stats warns after this many days without a movement
+  treadmillCleared?: number[]; // exercise ids whose treadmill program no longer counts as done ("Clear all")
   lastBackupAt?: number;
 }
 
@@ -156,6 +166,14 @@ export const DEFAULT_SETTINGS: Settings = {
   waterGoal: 8,
   glassMl: 250,
   medications: [],
+  // Foods with the best evidence for easing constipation; editable in the app.
+  regularityFoods: [
+    { id: 'prunes', name: 'Prunes', amount: '5–6, or a glass of prune juice' },
+    { id: 'kiwi', name: 'Kiwi', amount: '2 green kiwis' },
+    { id: 'oats', name: 'Oats or bran', amount: 'A bowl' },
+    { id: 'seeds', name: 'Chia or flaxseed', amount: '1 tablespoon' },
+    { id: 'apple-pear', name: 'Apple or pear', amount: '1, with the skin' },
+  ],
   timerRestSeconds: 10,
   timerSpeak: true,
   gapAlertDays: 3,
@@ -202,6 +220,11 @@ export async function getSettings(): Promise<Settings> {
     settings.exerciseLibrary = [...settings.exerciseLibrary, ...fresh(DEFAULT_LIBRARY, settings.exerciseLibrary)];
     settings.routines = [...settings.routines, ...fresh(DEFAULT_ROUTINES, settings.routines)];
   }
+  // Built-in routines can't be edited in the app, so they always follow the current version
+  // (e.g. Perfect Posture going from 13 to 10 a day). Deleted ones stay deleted.
+  settings.routines = settings.routines.map((r) => DEFAULT_ROUTINES.find((d) => d.id === r.id) ?? r);
+  settings.exerciseLibrary = settings.exerciseLibrary.filter((x) => !REPLACED[x.id]);
+  settings.routines = settings.routines.map((r) => ({ ...r, exercises: [...new Set(r.exercises.map((id) => REPLACED[id] ?? id))] }));
   settings.seeded = [...DEFAULT_LIBRARY, ...DEFAULT_ROUTINES].map((x) => x.id);
   return settings;
 }

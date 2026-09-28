@@ -1,9 +1,6 @@
 import { useState, lazy, Suspense } from 'react';
 import { CalendarDays, ChartColumn, House, Settings, type LucideIcon } from 'lucide-react';
 import type { BowelEntry, ExerciseEntry, FoodEntry } from './db';
-import BowelForm from './forms/BowelForm';
-import FoodForm from './forms/FoodForm';
-import ExerciseForm from './forms/ExerciseForm';
 import Today from './screens/Today';
 import SettingsScreen from './screens/SettingsScreen';
 import History from './screens/History';
@@ -28,13 +25,11 @@ const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const close = () => setEditing(null);
 
   return (
     <div className="app">
       <main>
-        {tab === 'today' && <Today onEdit={setEditing} />}
+        {tab === 'today' && <Today />}
         {tab === 'history' && <History />}
         {tab === 'settings' && <SettingsScreen />}
         {tab === 'stats' && (
@@ -53,9 +48,6 @@ export default function App() {
         ))}
       </nav>
 
-      {editing?.kind === 'bowel' && <BowelForm entry={editing.entry} at={editing.at} onClose={close} />}
-      {editing?.kind === 'food' && <FoodForm entry={editing.entry} at={editing.at} onClose={close} />}
-      {editing?.kind === 'exercise' && <ExerciseForm entry={editing.entry} at={editing.at} onClose={close} />}
     </div>
   );
 }

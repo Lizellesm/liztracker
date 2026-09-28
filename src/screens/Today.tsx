@@ -1,36 +1,54 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Activity, ChevronLeft, ChevronRight, ClipboardList, Footprints, Utensils } from 'lucide-react';
-import { db } from '../db';
+import { Activity, ChevronLeft, ChevronRight, Footprints, type LucideIcon } from 'lucide-react';
+import { db, getSettings, isDue } from '../db';
+import { planFor } from '../exerciseLibrary';
+import { daysSince } from '../stats';
 import { addDays, formatDay, formatLongDate, formatShortDate, startOfDay } from '../time';
-import { DoneSheet, IconBubble } from '../ui';
+import { IconBubble } from '../ui';
 import WaterCard from '../components/WaterCard';
 import AppHeader from '../components/AppHeader';
-import DayLogSheet from '../components/DayLogSheet';
-import MealsCard from '../components/MealsCard';
-import type { Editing } from '../App';
+import DayLogSheet, { type LogPart } from '../components/DayLogSheet';
 
-export default function Today({ onEdit }: { onEdit: (e: Editing) => void }) {
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export default function Today() {
   const [day, setDay] = useState(() => startOfDay(Date.now()));
   const isToday = day === startOfDay(Date.now());
-  const [logOpen, setLogOpen] = useState(false);
-  const [mealsOpen, setMealsOpen] = useState(false);
-  const [editingFood, setEditingFood] = useState<Editing | null>(null);
-  // New entries on a past day get that day's date with the current time of day.
-  const defaultTime = () => (isToday ? Date.now() : day + (Date.now() - startOfDay(Date.now())));
+  const [open, setOpen] = useState<LogPart | null>(null);
 
+  // One-line summaries for the two buttons.
   const data = useLiveQuery(async () => {
-    const range = [day, addDays(day, 1) - 1] as const;
-    const [bowel, food, exercise] = await Promise.all([
-      db.bowel.where('timestamp').between(...range, true, true).toArray(),
-      db.food.where('timestamp').between(...range, true, true).toArray(),
-      db.exercise.where('timestamp').between(...range, true, true).toArray(),
+    const next = addDays(day, 1);
+    const [bowel, exercise, log, settings, last] = await Promise.all([
+      db.bowel.where('timestamp').between(day, next, true, false).count(),
+      db.exercise.where('timestamp').between(day, next, true, false).toArray(),
+      db.days.get(day),
+      getSettings(),
+      db.bowel.where('timestamp').below(next).last(),
     ]);
-    const exerciseMinutes = exercise.reduce(
-      (sum, e) => sum + Object.values(e.minutes).reduce((a, m) => a + (m ?? 0), 0),
-      0,
-    );
-    return { food: food.length, exercise: exercise.length, exerciseMinutes, bowel: bowel.length };
+
+    const due = settings.medications.filter((m) => isDue(m, day));
+    const since = daysSince(last, day);
+    const health = [
+      bowel ? plural(bowel, 'movement') : since ? `No movement for ${plural(since, 'day')}` : 'No movement yet',
+      settings.regularityFoods.length > 0 &&
+        `Foods ${settings.regularityFoods.filter((f) => log?.foodsEaten?.includes(f.id)).length}/${settings.regularityFoods.length}`,
+      due.length > 0 && `Supplements ${due.filter((m) => log?.medsTaken?.includes(m.id)).length}/${due.length}`,
+    ];
+
+    const plan = planFor(settings.weekPlan, day);
+    const doneCats = new Set(exercise.flatMap((e) => e.categories));
+    const minutes = exercise.reduce((sum, e) => sum + Object.values(e.minutes).reduce((a, m) => a + (m ?? 0), 0), 0);
+    const exerciseText = [
+      plan.length ? `Plan ${plan.filter((p) => doneCats.has(p.category)).length} of ${plan.length} done` : plural(exercise.length, 'session'),
+      minutes > 0 && `${minutes} min`,
+    ];
+
+    return {
+      health: health.filter(Boolean).join(' · '),
+      exercise: exerciseText.filter(Boolean).join(' · '),
+    };
   }, [day]);
 
   return (
@@ -53,37 +71,36 @@ export default function Today({ onEdit }: { onEdit: (e: Editing) => void }) {
 
         <WaterCard day={day} />
 
-        <h2 className="section-title">Quick log</h2>
-        <div className="tiles">
-          <button className="tile" onClick={() => setMealsOpen(true)}>
-            <IconBubble Icon={Utensils} tone="food" />
-            <span className="tile-value">{data?.food ?? 0}</span>
-            <span className="tile-label">Food</span>
-          </button>
-          <button className="tile" onClick={() => onEdit({ kind: 'exercise', at: defaultTime() })}>
-            <IconBubble Icon={Footprints} tone="exercise" />
-            <span className="tile-value">{data?.exerciseMinutes ? `${data.exerciseMinutes}m` : (data?.exercise ?? 0)}</span>
-            <span className="tile-label">Exercise</span>
-          </button>
-          <button className="tile" onClick={() => onEdit({ kind: 'bowel', at: defaultTime() })}>
-            <IconBubble Icon={Activity} tone="bowel" />
-            <span className="tile-value">{data?.bowel ?? 0}</span>
-            <span className="tile-label">Bowel</span>
-          </button>
-        </div>
-
-        <button className="btn primary big-cta" onClick={() => setLogOpen(true)}>
-          <ClipboardList size={22} />
-          {isToday ? "Fill in today's entry" : 'Fill in this day'}
-        </button>
+        <AreaButton Icon={Activity} tone="bowel" title="My health" summary={data?.health} onClick={() => setOpen('health')} />
+        <AreaButton Icon={Footprints} tone="exercise" title="My exercise" summary={data?.exercise} onClick={() => setOpen('exercise')} />
       </div>
 
-      {logOpen && <DayLogSheet day={day} onClose={() => setLogOpen(false)} />}
-      {mealsOpen && (
-        <DoneSheet title={isToday ? "Today's meals" : `Meals · ${formatDay(day)}`} onClose={() => (setMealsOpen(false), setEditingFood(null))}>
-          <MealsCard day={day} editing={editingFood} onEdit={setEditingFood} defaultTime={defaultTime} startAdding />
-        </DoneSheet>
-      )}
+      {open && <DayLogSheet day={day} part={open} onClose={() => setOpen(null)} />}
     </>
+  );
+}
+
+function AreaButton({
+  Icon,
+  tone,
+  title,
+  summary,
+  onClick,
+}: {
+  Icon: LucideIcon;
+  tone: string;
+  title: string;
+  summary?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={`area-btn ${tone}`} onClick={onClick}>
+      <IconBubble Icon={Icon} tone={tone} size="lg" />
+      <span className="area-text">
+        <strong>{title}</strong>
+        <span className="muted small">{summary ?? ' '}</span>
+      </span>
+      <ChevronRight size={22} className="area-chevron" />
+    </button>
   );
 }

@@ -1,4 +1,4 @@
-import { BRISTOL, EXERCISE, MEALS, bristolTone } from '../constants';
+import { EXERCISE, MEALS, stoolOf } from '../constants';
 import type { Editing } from '../App';
 import { exercisesDone } from '../db';
 
@@ -7,14 +7,12 @@ export default function EntrySummary({ item }: { item: Editing }) {
   switch (item.kind) {
     case 'bowel': {
       const e = item.entry!;
-      const b = BRISTOL.find((x) => x.type === e.bristol)!;
-      const extras = [e.pain > 0 && `pain ${e.pain}/10`, e.straining && 'straining', e.incomplete && 'incomplete'].filter(Boolean);
+      const s = stoolOf(e.bristol);
       return (
         <div className="summary">
           <div className="summary-title">
-            <span className={`badge tone-${bristolTone(e.bristol)}`}>Type {e.bristol}</span> {b.short}
+            <span className={`badge tone-${s.tone}`}>{s.label}</span>
           </div>
-          {extras.length > 0 && <div className="summary-meta">{extras.join(' · ')}</div>}
           {e.notes && <div className="summary-notes">{e.notes}</div>}
         </div>
       );
@@ -53,7 +51,7 @@ export default function EntrySummary({ item }: { item: Editing }) {
             ))}
           </div>
           <div className="summary-meta">
-            {[e.distanceKm && `${e.distanceKm} km`, e.treadmillProgram && `Treadmill P${e.treadmillProgram}`, e.activity, e.intensity, exercisesDone(e).join(', ')].filter(Boolean).join(' · ')}
+            {[e.distanceKm && `${e.distanceKm} km`, e.treadmillProgram && `Treadmill P${e.treadmillProgram}`, e.activity, exercisesDone(e).join(', ')].filter(Boolean).join(' · ')}
           </div>
           {e.notes && <div className="summary-notes">{e.notes}</div>}
         </div>

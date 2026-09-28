@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Check, Footprints } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, DEFAULT_SETTINGS, exercisesDone, getSettings, type ExerciseCategory, type ExerciseEntry } from '../db';
+import { db, DEFAULT_SETTINGS, exercisesDone, getSettings, updateSettings, type ExerciseCategory, type ExerciseEntry } from '../db';
 import { EXERCISE } from '../constants';
-import { Field, TimeField, IconBubble, Segmented, FormShell } from '../ui';
+import { routineExercises } from '../exerciseLibrary';
+import { Field, TimeField, IconBubble, FormShell } from '../ui';
 import ExerciseChecklist from '../components/ExerciseChecklist';
 import { formatShortDate, startOfDay } from '../time';
 import DayPlan from '../components/DayPlan';
@@ -38,7 +39,12 @@ export default function ExerciseForm({ entry, at, inline, onClose }: { entry?: E
       Object.entries(e.minutes).filter(([c, m]) => e.categories.includes(c as ExerciseCategory) && m),
     );
     // Drop exercises that only belong to un-ticked categories (a name can be in two, e.g. Side plank).
-    const inUse = (n: string) => settings.exerciseLibrary.some((x) => x.name === n && e.categories.includes(x.category));
+    // A ticked category's routines count too (Perfect Posture's Dead bug is in Carry a load).
+    const inRoutines = settings.routines
+      .filter((r) => e.categories.includes(r.category))
+      .flatMap((r) => routineExercises(r, settings.exerciseLibrary, startOfDay(e.timestamp)).map((x) => x.name));
+    const inUse = (n: string) =>
+      inRoutines.includes(n) || settings.exerciseLibrary.some((x) => x.name === n && e.categories.includes(x.category));
     const unticked = settings.exerciseLibrary.filter((x) => !inUse(x.name)).map((x) => x.name);
     const { backExercisesDone: _old, ...rest } = e;
     const cardio = e.categories.includes('cardio');
@@ -158,17 +164,6 @@ export default function ExerciseForm({ entry, at, inline, onClose }: { entry?: E
         <input value={e.activity} placeholder="e.g. walk, gym, Pilates" onChange={(ev) => set('activity', ev.target.value)} />
       </Field>
 
-      <Field label="Intensity">
-        <Segmented
-          value={e.intensity}
-          onChange={(v) => set('intensity', v)}
-          options={[
-            { value: 'light', label: 'Light' },
-            { value: 'moderate', label: 'Moderate' },
-            { value: 'hard', label: 'Hard' },
-          ]}
-        />
-      </Field>
 
       <Field label="Notes">
         <textarea rows={2} value={e.notes} onChange={(ev) => set('notes', ev.target.value)} />
@@ -186,33 +181,53 @@ export function speed(km: number, minutes: number) {
 
 const PROGRAMS = Array.from({ length: 24 }, (_, i) => i + 1);
 
-/** The treadmill's built-in program (P1–P24), with the one done last time as a reminder. */
+/**
+ * The treadmill's built-in program (P1–P24). Programs done since the last "Clear all" are
+ * coloured in, so you can work through all of them; the one done last time is named.
+ * "Clear all" remembers which sessions it cleared, so anything saved afterwards counts.
+ */
 function TreadmillField({ entry, onChange }: { entry: ExerciseEntry; onChange: (p: number | undefined) => void }) {
-  const last = useLiveQuery(
-    () =>
-      db.exercise
-        .where('timestamp')
-        .below(entry.timestamp)
-        .reverse()
-        .filter((x) => x.id !== entry.id && !!x.treadmillProgram)
-        .first(),
-    [entry.timestamp, entry.id],
+  const settings = useLiveQuery(getSettings) ?? DEFAULT_SETTINGS;
+  const others = useLiveQuery(
+    () => db.exercise.filter((x) => x.id !== entry.id && !!x.treadmillProgram).sortBy('timestamp'),
+    [entry.id],
   );
+  const cleared = settings.treadmillCleared ?? [];
+  const counting = others?.filter((x) => !cleared.includes(x.id!)) ?? [];
+  const done = new Set(counting.map((x) => x.treadmillProgram));
+  const last = others?.filter((x) => x.timestamp < entry.timestamp).at(-1);
+
+  const clearAll = () =>
+    confirm('Start a new round? The coloured programs are cleared; your logged sessions stay.') &&
+    updateSettings({ treadmillCleared: [...cleared, ...counting.map((x) => x.id!)] });
 
   return (
     <Field label="Treadmill program (optional)">
-      {last?.treadmillProgram && (
-        <p className="muted small program-last">
-          Last time: <strong>P{last.treadmillProgram}</strong> on {formatShortDate(last.timestamp)}
-        </p>
-      )}
+      <div className="program-head muted small">
+        <span>
+          {done.size} of {PROGRAMS.length} done
+          {last?.treadmillProgram && (
+            <>
+              {' '}
+              · last time <strong>P{last.treadmillProgram}</strong> on {formatShortDate(last.timestamp)}
+            </>
+          )}
+        </span>
+        {done.size > 0 && (
+          <button type="button" className="link-btn" onClick={clearAll}>
+            Clear all
+          </button>
+        )}
+      </div>
       <div className="program-grid">
         {PROGRAMS.map((p) => (
           <button
             key={p}
             type="button"
-            className={`chip ${entry.treadmillProgram === p ? 'active' : ''}`}
+            className={`chip ${done.has(p) ? 'done' : ''} ${entry.treadmillProgram === p ? 'active' : ''}`}
             onClick={() => onChange(entry.treadmillProgram === p ? undefined : p)}
+            aria-label={`P${p}${done.has(p) ? ', done' : ''}`}
+            aria-pressed={entry.treadmillProgram === p}
           >
             P{p}
           </button>

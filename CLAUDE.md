@@ -24,5 +24,6 @@ React 19 + TypeScript + Vite, `vite-plugin-pwa`, Dexie (IndexedDB), lucide-react
 
 - Android Chrome refuses to share `.json` files ("Permission denied"), so shared backups are `.txt`.
 - Lucide in this version names faces `FaceSlightlySmiling`, etc. (no `Smile`/`Frown`). Check names in `node_modules/lucide-react/dist/lucide-react.d.ts`.
+- On Windows, stopping a backgrounded `npm run dev` can leave vite running, and the next one starts on 5174. Check the port and stop the leftover `vite.js` process, or you end up testing a stale server.
 - To test with realistic data, restore a hand-made backup JSON via Settings → Restore.
 - Commits use the GitHub no-reply email for the personal account `Lizellesm` (set in the repo's local git config). Never use the work email in this public repo.

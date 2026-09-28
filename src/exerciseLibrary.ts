@@ -200,8 +200,6 @@ export const DEFAULT_LIBRARY: LibraryExercise[] = [
   ]),
   ...posture('Planks', [
     ['high-plank', 'High plank'],
-    ['forearm-plank', 'Forearm plank'],
-    ['side-plank', 'Side plank', true],
     ['reverse-plank', 'Reverse plank'],
   ]),
   ...posture('Seated', [
@@ -212,21 +210,30 @@ export const DEFAULT_LIBRARY: LibraryExercise[] = [
   ...posture('Lying', [
     ['bridge', 'Bridge pose'],
     ['hip-raise', 'Hip raise'],
-    ['dead-bug', 'Dead bug'],
     ['sphinx', 'Sphinx pose'],
     ['toe-tap', 'Supine toe tap'],
     ['open-book', 'Open book', true],
   ]),
 ];
 
+/**
+ * Back & posture exercises removed because Carry a load already has them: saved libraries
+ * drop them, and routines use the Carry a load one instead.
+ */
+export const REPLACED: Record<string, string> = {
+  'b-dead-bug': 'c-dead-bug',
+  'b-forearm-plank': 'c-plank',
+  'b-side-plank': 'c-side-plank',
+};
+
 export const DEFAULT_ROUTINES: Routine[] = [
   {
     id: 'back-perfect-posture',
     category: 'back',
     name: 'Perfect Posture',
-    exercises: ['b-open-book', 'b-bridge', 'b-cat-cow', 'b-dead-bug'],
-    dailyTotal: 13,
-    note: '1 min each, 10 sec rest · about 15 min',
+    exercises: ['b-open-book', 'b-bridge', 'b-cat-cow', 'c-dead-bug'],
+    dailyTotal: 10,
+    note: '1 min each, 10 sec rest · about 12 min',
   },
   {
     id: 'f-morning-warmup',
@@ -269,9 +276,11 @@ export const planFor = (plan: PlanItem[][], day: number) => plan[(new Date(day).
 /**
  * The exercises of a routine on a given day, in library order (so a session flows
  * standing → floor). Daily routines add a rotating pick: the other exercises are
- * shuffled once per week and dealt out in turn, so all of them come up within 3 days.
+ * shuffled once per week and dealt out in turn, so all of them come up every few days.
  */
 export function routineExercises(r: Routine, library: LibraryExercise[], day: number): LibraryExercise[] {
+  // A routine can include exercises from another category (Perfect Posture's Dead bug is in
+  // Carry a load); those come last and never join the rotation.
   const mine = library.filter((x) => x.category === r.category);
   const ids = new Set(r.exercises);
   if (r.dailyTotal) {
@@ -282,7 +291,7 @@ export function routineExercises(r: Routine, library: LibraryExercise[], day: nu
     const count = Math.min(Math.max(0, r.dailyTotal - ids.size), shuffled.length);
     for (let i = 0; i < count; i++) ids.add(shuffled[(dayOfWeek * count + i) % shuffled.length].id);
   }
-  return mine.filter((x) => ids.has(x.id));
+  return [...mine.filter((x) => ids.has(x.id)), ...library.filter((x) => x.category !== r.category && ids.has(x.id))];
 }
 
 /** Same order for the same seed (a small seeded PRNG, mulberry32). */
