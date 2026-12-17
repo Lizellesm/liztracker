@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { beep, say, stepName, type TimerStep } from '../timer';
+import { HOW_TO } from '../exerciseHowTo';
 
 type Phase = 'ready' | 'work' | 'rest' | 'done';
 
@@ -153,6 +154,7 @@ export default function ExerciseTimer({
             <div className="timer-phase">{phase === 'ready' ? 'Get ready' : phase === 'rest' ? 'Rest · next up' : 'Now'}</div>
             <h2 className="timer-name">{shown.exercise.name}</h2>
             {shown.label && <div className="timer-label">{shown.label}</div>}
+            {HOW_TO[shown.exercise.id] && <p className="timer-how">{HOW_TO[shown.exercise.id]}</p>}
 
             {remaining !== null ? (
               <div className="timer-ring">

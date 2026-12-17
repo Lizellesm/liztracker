@@ -77,10 +77,11 @@ export default function ExerciseForm({ entry, at, inline, onClose }: { entry?: E
       <DayPlan
         day={startOfDay(e.timestamp)}
         picked={e.categories}
-        onPick={(item) => !e.categories.includes(item.category) && set('categories', [...e.categories, item.category])}
+        onPick={(item) => set('categories', [item.category])}
       />
 
-      <Field label="What did you do? (tick all that apply)">
+      {/* One type per entry: tapping another swaps it. Log a second exercise as a new entry. */}
+      <Field label="What did you do?">
         <div className="category-grid">
           {EXERCISE.map((c) => {
             const on = e.categories.includes(c.id);
@@ -89,7 +90,7 @@ export default function ExerciseForm({ entry, at, inline, onClose }: { entry?: E
                 key={c.id}
                 type="button"
                 className={`category ${c.id} ${on ? 'active' : ''}`}
-                onClick={() => set('categories', on ? e.categories.filter((x) => x !== c.id) : [...e.categories, c.id])}
+                onClick={() => set('categories', on ? e.categories.filter((x) => x !== c.id) : [c.id])}
               >
                 {c.letter && <span className="letter">{c.letter}</span>}
                 <IconBubble Icon={c.Icon} tone={c.id} />

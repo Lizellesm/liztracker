@@ -40,12 +40,14 @@ export default function Today() {
 
     const plan = planFor(settings.weekPlan, day);
     const doneCats = new Set(exercise.flatMap((e) => e.categories));
-    // Exercise outside the plan still shows, e.g. "Plan 1 of 4 done · also Aerobic".
+    // Exercise outside the plan counts towards it too, e.g. "Plan 2 of 4 done · Aerobic extra".
     const extras = EXERCISE.filter((c) => doneCats.has(c.id) && !plan.some((p) => p.category === c.id));
     const minutes = exercise.reduce((sum, e) => sum + Object.values(e.minutes).reduce((a, m) => a + (m ?? 0), 0), 0);
     const exerciseText = [
-      plan.length ? `Plan ${plan.filter((p) => doneCats.has(p.category)).length} of ${plan.length} done` : plural(exercise.length, 'session'),
-      plan.length > 0 && extras.length > 0 && `also ${extras.map((c) => c.label).join(', ')}`,
+      plan.length
+        ? `Plan ${Math.min(plan.filter((p) => doneCats.has(p.category)).length + extras.length, plan.length)} of ${plan.length} done`
+        : plural(exercise.length, 'session'),
+      plan.length > 0 && extras.length > 0 && `${extras.map((c) => c.label).join(', ')} extra`,
       minutes > 0 && `${minutes} min`,
     ];
 

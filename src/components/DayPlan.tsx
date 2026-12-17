@@ -30,7 +30,8 @@ export default function DayPlan({
   const isDone = (c: ExerciseCategory) => !!logged?.has(c) || !!picked?.includes(c);
   const extras = EXERCISE.filter((c) => isDone(c.id) && !items.some((i) => i.category === c.id));
   if (!items.length && !extras.length) return null;
-  const left = items.filter((i) => !isDone(i.category)).length;
+  // Extras count towards the day too, so doing something else still brings "to go" down.
+  const left = Math.max(0, items.filter((i) => !isDone(i.category)).length - extras.length);
 
   return (
     <div className="day-plan">
@@ -66,7 +67,7 @@ export default function DayPlan({
           );
         })}
         {extras.map((c) => (
-          <li key={c.id} className="extra">
+          <li key={c.id} className="done extra">
             <div className="plan-row">
               <span className={`plan-badge ${c.id}`}>{c.letter ?? <c.Icon size={15} />}</span>
               <span className="plan-text">

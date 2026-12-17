@@ -1231,6 +1231,37 @@ main {
   display: grid;
   place-items: center;
 }
+.ex-how {
+  width: auto;
+  padding: 0 8px;
+  gap: 2px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.ex-how.active {
+  background: var(--primary);
+  color: var(--surface);
+}
+.ex-how-text {
+  margin: 6px 4px 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.timer-how {
+  margin: 8px auto 0;
+  max-width: 34ch;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  opacity: 0.85;
+}
 .ex-today-head .timer-start {
   align-self: flex-start;
   margin-top: 8px;

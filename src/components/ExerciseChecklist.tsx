@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react';
-import { Check, ChevronDown, ListChecks, Play, Timer } from 'lucide-react';
+import { Check, ChevronDown, Info, ListChecks, Play, Timer } from 'lucide-react';
 import { updateSettings, type ExerciseCategory, type LibraryExercise, type Routine, type Settings } from '../db';
 import { planFor, routineExercises } from '../exerciseLibrary';
+import { HOW_TO } from '../exerciseHowTo';
 import { startOfDay } from '../time';
 import { hasTimer, timerSteps, unlockSound, type TimerStep } from '../timer';
 import { AddOption, Field } from '../ui';
@@ -210,17 +211,34 @@ function ExerciseRow({
   onPlay?: () => void; // only for exercises with a time
   daily?: boolean;
 }) {
+  const [showHow, setShowHow] = useState(false);
+  const how = HOW_TO[exercise.id];
   return (
-    <div className="ex-row-wrap">
-      <button type="button" className={`ex-row ${done ? 'done' : ''}`} onClick={onToggle}>
-        <span className="check-circle">{done && <Check size={16} strokeWidth={3} />}</span>
-        <ExerciseInfo exercise={exercise} daily={daily} />
-      </button>
-      {onPlay && (
-        <button type="button" className="ex-play" onClick={onPlay} aria-label={`Timer for ${exercise.name}`}>
-          <Play size={18} />
+    <div>
+      <div className="ex-row-wrap">
+        <button type="button" className={`ex-row ${done ? 'done' : ''}`} onClick={onToggle}>
+          <span className="check-circle">{done && <Check size={16} strokeWidth={3} />}</span>
+          <ExerciseInfo exercise={exercise} daily={daily} />
         </button>
-      )}
+        {how && (
+          <button
+            type="button"
+            className={`ex-play ex-how ${showHow ? 'active' : ''}`}
+            onClick={() => setShowHow(!showHow)}
+            aria-label={`How to do ${exercise.name}`}
+            aria-expanded={showHow}
+          >
+            <Info size={18} />
+            <span>How?</span>
+          </button>
+        )}
+        {onPlay && (
+          <button type="button" className="ex-play" onClick={onPlay} aria-label={`Timer for ${exercise.name}`}>
+            <Play size={18} />
+          </button>
+        )}
+      </div>
+      {how && showHow && <p className="ex-how-text">{how}</p>}
     </div>
   );
 }
