@@ -10,6 +10,7 @@ export const planItemText = (item: PlanItem) => [item.groups?.join(' + '), item.
 /**
  * The weekly plan's focus for one day, each ticked once any exercise logged that day covers
  * its category (morning or afternoon). With `onPick`, tapping an item picks that category.
+ * Anything logged that isn't on the plan is listed underneath as "Extra".
  */
 export default function DayPlan({
   day,
@@ -26,9 +27,9 @@ export default function DayPlan({
     return new Set(rows.flatMap((e) => e.categories));
   }, [day]);
   const items = planFor(settings.weekPlan, day);
-  if (!items.length) return null;
-
   const isDone = (c: ExerciseCategory) => !!logged?.has(c) || !!picked?.includes(c);
+  const extras = EXERCISE.filter((c) => isDone(c.id) && !items.some((i) => i.category === c.id));
+  if (!items.length && !extras.length) return null;
   const left = items.filter((i) => !isDone(i.category)).length;
 
   return (
@@ -36,7 +37,7 @@ export default function DayPlan({
       <div className="day-plan-head">
         <Target size={18} />
         <strong>{day === startOfDay(Date.now()) ? "Today's plan" : 'Plan for this day'}</strong>
-        <span className="muted small right">{left ? `${left} to go` : 'All done ✓'}</span>
+        {items.length > 0 && <span className="muted small right">{left ? `${left} to go` : 'All done ✓'}</span>}
       </div>
       <ul>
         {items.map((item, i) => {
@@ -64,6 +65,18 @@ export default function DayPlan({
             </li>
           );
         })}
+        {extras.map((c) => (
+          <li key={c.id} className="extra">
+            <div className="plan-row">
+              <span className={`plan-badge ${c.id}`}>{c.letter ?? <c.Icon size={15} />}</span>
+              <span className="plan-text">
+                <strong>{c.label}</strong>
+                <span className="muted small">Extra · not on the plan</span>
+              </span>
+              <Check size={18} className="plan-check" />
+            </div>
+          </li>
+        ))}
       </ul>
     </div>
   );
